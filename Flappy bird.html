@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Flappy Bird Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: #70c5ce;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+      font-family: Arial, sans-serif;
+    }
+    canvas {
+      background: #4ec0ca;
+      border: 3px solid #fff;
+      border-radius: 10px;
+      display: block;
+    }
+    #loadingMsg {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #fff;
+      font-weight: bold;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <div id="loadingMsg">Loading assets...</div>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const loadingMsg = document.getElementById("loadingMsg");
+
+    const birdImg = new Image(); birdImg.src = "Jethalal.jpg";
+    const bgImg = new Image(); bgImg.src = "bg.jpeg";
+    const pipeTopImg = new Image(); pipeTopImg.src = "pipe_bottom.png";
+    const pipeBottomImg = new Image(); pipeBottomImg.src = "pipe_bottom.png";
+
+    const flapSound = new Audio("flap.mp3");
+    const hitSound = new Audio("jethalal.mp3");
+
+    let bird = { x: 60, y: 150, width:50, height:40, gravity: 0.4, lift: -8, velocity: 0 };
+    let pipes = [];
+    let frame = 0;
+    let score = 0;
+    let gameOver = false;
+    let bestScore = 0;
+    let animationId;
+
+    function resetGame() {
+      bird.y = 150;
+      bird.velocity = 0;
+      pipes = [];
+      frame = 0;
+      score = 0;
+      gameOver = false;
+    }
+
+    function restartGame() {
+      resetGame();
+      gameLoop();
+    }
+
+    function isImageOk(img) {
+      return img.complete && img.naturalWidth > 0;
+    }
+
+    function drawBackground() {
+      if (isImageOk(bgImg)) ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
+      else {
+        ctx.fillStyle = "#4ec0ca";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    function drawBird() {
+      if (!gameOver) {
+        if (isImageOk(birdImg)) ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+        else {
+          ctx.fillStyle = "yellow";
+          ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
+        }
+      }
+    }
+
+    function drawPipes() {
+      if (gameOver) return; 
+
+      pipes.forEach(pipe => {
+        if (isImageOk(pipeTopImg))
+          ctx.drawImage(pipeTopImg, pipe.x, 0, pipe.width, pipe.top);
+        else {
+          ctx.fillStyle = "green";
+          ctx.fillRect(pipe.x, 0, pipe.width, pipe.top);
+        }
+
+        if (isImageOk(pipeBottomImg))
+          ctx.drawImage(pipeBottomImg, pipe.x, canvas.height - pipe.bottom, pipe.width, pipe.bottom);
+        else {
+          ctx.fillStyle = "green";
+          ctx.fillRect(pipe.x, canvas.height - pipe.bottom, pipe.width, pipe.bottom);
+        }
+      });
+    }
+
+    function updateBird() {
+      bird.velocity += bird.gravity;
+      bird.y += bird.velocity;
+    }
+
+    function updatePipes() {
+      if (frame % 90 === 0) {
+        let gap = 140;
+        let top = Math.random() * (canvas.height - gap - 80) + 40;
+        pipes.push({ x: canvas.width, width: 60, top: top, bottom: canvas.height - (top + gap) });
+      }
+
+      for (let i = pipes.length - 1; i >= 0; i--) {
+        let pipe = pipes[i];
+        pipe.x -= 2.2;
+
+        if (pipe.x + pipe.width < 0) {
+          pipes.splice(i, 1);
+          score++;
+        }
+
+        if (
+          bird.x < pipe.x + pipe.width &&
+          bird.x + bird.width > pipe.x &&
+          (bird.y < pipe.top || bird.y + bird.height > canvas.height - pipe.bottom)
+        ) {
+          hitSound.play().catch(()=>{});
+          endGame();
+        }
+      }
+
+      if (bird.y < 0 || bird.y + bird.height > canvas.height) {
+        hitSound.play().catch(()=>{});
+        endGame();
+      }
+    }
+
+    function endGame() {
+      gameOver = true;
+      bestScore = Math.max(bestScore, score);
+
+      cancelAnimationFrame(animationId);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      drawBackground(); 
+
+      ctx.fillStyle = "black";
+      ctx.textAlign = "center";
+
+      ctx.font = "48px Arial";
+      ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 40);
+
+      ctx.font = "28px Arial";
+      ctx.fillText("Score: " + score, canvas.width / 2, canvas.height / 2);
+      ctx.fillText("Best: " + bestScore, canvas.width / 2, canvas.height / 2 + 40);
+
+      ctx.font = "20px Arial";
+      ctx.fillText("Press SPACE or CLICK to Restart", canvas.width / 2, canvas.height / 2 + 90);
+    }
+
+ function gameLoop() {
+  if (gameOver) return;
+
+  animationId = requestAnimationFrame(gameLoop);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  drawBackground();
+  updateBird();
+  updatePipes();
+  drawPipes();
+  drawBird();
+
+  // SCORE FIXED
+  ctx.fillStyle = "white";
+  ctx.font = "28px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText("Score: " + score, canvas.width / 2, 40);
+
+  frame++;
+}
+
+
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space") {
+        if (gameOver) restartGame();
+        else {
+          bird.velocity = bird.lift;
+          flapSound.play().catch(()=>{});
+        }
+      }
+    });
+
+    canvas.addEventListener("pointerdown", () => {
+      if (gameOver) restartGame();
+      else {
+        bird.velocity = bird.lift;
+        flapSound.play().catch(()=>{});
+      }
+    });
+
+    const assets = [birdImg, bgImg, pipeTopImg, pipeBottomImg];
+    let loaded = 0;
+
+    function assetDone() {
+      loaded++;
+      if (loaded === assets.length) {
+        loadingMsg.style.display = "none";
+        resetGame();
+        gameLoop();
+      }
+    }
+
+    assets.forEach(img => {
+      img.onload = assetDone;
+      img.onerror = assetDone;
+    });
+
+  </script>
+</body>
+</html>
